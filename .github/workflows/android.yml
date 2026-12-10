@@ -14,24 +14,27 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Set up JDK
-        uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          java-version: '17'
-
-      - name: Locate Gradle wrapper
+      - name: Extract source ZIP
         run: |
-          find . -type f -name gradlew
-          echo "Searching for Android project..."
+          mkdir source
+          unzip -q "$(find . -maxdepth 1 -name '*.zip' | head -n 1)" -d source
+
+      - name: Find Gradle project
+        run: |
+          echo "Project files:"
+          find source -maxdepth 4 -type f | head -100
+
+          GRADLEW=$(find source -type f -name gradlew | head -n 1)
+
+          if [ -z "$GRADLEW" ]; then
+            echo "No Gradle wrapper inside ZIP!"
+            exit 1
+          fi
+
+          echo "GRADLEW=$GRADLEW" >> $GITHUB_ENV
 
       - name: Build APK
         run: |
-          GRADLEW=$(find . -type f -name gradlew | head -n 1)
-          if [ -z "$GRADLEW" ]; then
-            echo "ERROR: No Gradle wrapper found in repository."
-            exit 1
-          fi
           chmod +x "$GRADLEW"
           cd "$(dirname "$GRADLEW")"
           ./gradlew assembleDebug --stacktrace
@@ -40,4 +43,4 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Opus-Launcher-APK
-          path: '**/build/outputs/apk/debug/*.apk'
+          path: source/**/build/outputs/apk/debug/*.apk
